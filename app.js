@@ -99,6 +99,23 @@ function guardarRutinas(datos = rutinas) {
     localStorage.setItem("misRutinas", JSON.stringify(datos));
 }
 
+function agregarEjerciciosAlPlan(ejercicios) {
+    const plan = [...rutinaSeleccionada.ejercicios, ...ejercicios];
+    const nuevasRutinas = rutinas.map(rutina => rutina === rutinaSeleccionada ?
+        { ...rutina, ejercicios: plan } : rutina);
+    try {
+        guardarRutinas(nuevasRutinas);
+    } catch {
+        alert("No se pudieron guardar los ejercicios en la rutina. Inténtalo de nuevo.");
+        return false;
+    }
+    rutinaSeleccionada.ejercicios = plan;
+    mostrarEjercicios();
+    mostrarRutinas();
+    actualizarBotonGuardarEjerciciosSesion();
+    return true;
+}
+
 function mostrarRutinas() {
     listaRutinas.innerHTML = "";
 
@@ -115,8 +132,8 @@ function mostrarRutinas() {
         nombre.textContent = rutina.nombre;
 
         const cantidad = document.createElement("p");
-        cantidad.textContent =
-            rutina.ejercicios.length + " ejercicios";
+        const total = rutina.ejercicios.length;
+        cantidad.textContent = total === 1 ? "1 ejercicio en la rutina" : `${total} ejercicios en la rutina`;
 
         const boton = document.createElement("button");
         boton.textContent = "Ver rutina";
@@ -346,14 +363,18 @@ document.getElementById("guardarEjercicio")
     };
 
     if (sesionDeRutinaSeleccionada()) {
-        entrenamientoActual.ejercicios.push(prepararSeries([{ ...ejercicio, temporal: true }])[0]);
-        guardarSesionActual();
+        const ejercicios = [...entrenamientoActual.ejercicios, ...prepararSeries([{ ...ejercicio, temporal: true }])];
+        const sesion = { ...entrenamientoActual, ejercicios };
+        try {
+            guardarSesionActual(sesion);
+        } catch {
+            alert("No se pudo guardar el ejercicio en la sesión. Inténtalo de nuevo.");
+            return;
+        }
+        entrenamientoActual = sesion;
         mostrarRegistroSeries();
-    } else {
-        rutinaSeleccionada.ejercicios.push(ejercicio);
-        guardarRutinas();
-        mostrarEjercicios();
-        mostrarRutinas();
+    } else if (!agregarEjerciciosAlPlan([ejercicio])) {
+        return;
     }
 
     document.getElementById("ejercicio").value = "";
@@ -393,6 +414,7 @@ function mostrarEjercicios() {
             guardarRutinas();
             mostrarEjercicios();
             mostrarRutinas();
+            actualizarBotonGuardarEjerciciosSesion();
         });
 
         tarjeta.append(titulo, detalles, eliminar);
@@ -425,6 +447,7 @@ const botonFinalizar = document.getElementById("finalizarEntrenamiento");
 const botonRepetir = document.getElementById("repetirEntrenamiento");
 const resumenSesion = document.getElementById("resumenSesion");
 const botonGuardarEjercicio = document.getElementById("guardarEjercicio");
+const botonGuardarEjerciciosSesion = document.getElementById("guardarEjerciciosSesionEnRutina");
 const sesionActiva = document.getElementById("sesionActiva");
 const tiempoInicio = document.getElementById("tiempoInicio");
 const registroSeries = document.getElementById("registroSeries");
@@ -450,10 +473,10 @@ try {
     entrenamientoActual = null;
 }
 
-function guardarSesionActual() {
+function guardarSesionActual(sesion = entrenamientoActual) {
     localStorage.setItem(
         "entrenamientoActual",
-        JSON.stringify(entrenamientoActual)
+        JSON.stringify(sesion)
     );
 }
 
@@ -536,6 +559,41 @@ function ultimaSesionRutina() {
         sesion.ejercicios?.length && sesionEsDeRutina(sesion, rutinaSeleccionada));
 }
 
+function ejerciciosDeSesionQueFaltanEnRutina() {
+    if (!rutinaSeleccionada) return [];
+
+    const sesion = sesionDeRutinaSeleccionada() ? entrenamientoActual : ultimaSesionRutina();
+    const nombres = new Set(rutinaSeleccionada.ejercicios.map(ejercicio => ejercicio.nombre.trim().toLowerCase()));
+    const ejercicios = [];
+    for (const ejercicio of sesion?.ejercicios ?? []) {
+        const nombre = ejercicio.nombre.trim().toLowerCase();
+        if (!nombre || nombres.has(nombre)) continue;
+        nombres.add(nombre);
+        const { series, repeticiones, peso, unidadPeso } = ejercicio;
+        ejercicios.push({ nombre: ejercicio.nombre, series, repeticiones, peso, unidadPeso });
+    }
+    return ejercicios;
+}
+
+function actualizarBotonGuardarEjerciciosSesion() {
+    const total = ejerciciosDeSesionQueFaltanEnRutina().length;
+    const origen = sesionDeRutinaSeleccionada() ? "esta sesión" : "la última sesión";
+    const cantidad = total === 1 ? "1 ejercicio" : `${total} ejercicios`;
+    botonGuardarEjerciciosSesion.hidden = total === 0;
+    botonGuardarEjerciciosSesion.textContent = `Agregar ${cantidad} de ${origen} a la rutina`;
+}
+
+botonGuardarEjerciciosSesion.addEventListener("click", () => {
+    const ejercicios = ejerciciosDeSesionQueFaltanEnRutina();
+    if (!ejercicios.length) return;
+
+    const nombres = ejercicios.map(ejercicio => `• ${ejercicio.nombre}`).join("\n");
+    if (!confirm(`¿Agregar estos ejercicios al plan de «${rutinaSeleccionada.nombre}»?\n\n${nombres}`)) return;
+    if (agregarEjerciciosAlPlan(ejercicios)) {
+        alert("Ejercicios guardados en la rutina.");
+    }
+});
+
 function iniciarSesion(ejercicios) {
     if (!rutinaSeleccionada || entrenamientoActual) return;
     if (!ejercicios.length) {
@@ -579,6 +637,7 @@ function actualizarSesion() {
 
     if (!mostrandoSesion) {
         registroSeries.innerHTML = "";
+        actualizarBotonGuardarEjerciciosSesion();
         return;
     }
 
@@ -593,6 +652,7 @@ function actualizarSesion() {
 // Mostrar los ejercicios y sus series
 function mostrarRegistroSeries() {
     registroSeries.innerHTML = "";
+    actualizarBotonGuardarEjerciciosSesion();
 
     const realizados = entrenamientoActual.ejercicios.filter(e => e.estado === "realizado").length;
     const omitidos = entrenamientoActual.ejercicios.filter(e => e.estado === "no-realizado").length;
