@@ -17,6 +17,14 @@
     <main>
         <h2>Mis rutinas</h2>
 
+        <details class="rutina ajustes-plegables" id="seccionEntrenamientoEnCurso">
+            <summary>💪 Entrenamiento en curso <span class="indicador-ajustes" aria-hidden="true">⌄</span></summary>
+            <div class="contenido-ajustes">
+                <p id="estadoEntrenamientoEnCurso">No hay un entrenamiento en curso en este navegador.</p>
+                <button id="continuarEntrenamiento" type="button" hidden>Continuar entrenamiento</button>
+            </div>
+        </details>
+
         <div class="rutina">
             <button id="crearRutina" type="button" aria-expanded="false" aria-controls="formularioRutina">
                 + Crear rutina
@@ -176,7 +184,7 @@
     <button id="iniciarEntrenamiento" type="button">▶ Iniciar entrenamiento</button>
     <button id="repetirEntrenamiento" class="boton-secundario" type="button" hidden>Repetir la última sesión de esta rutina</button>
     <div id="sesionActiva" hidden>
-        <h3>💪 Entrenamiento en curso</h3>
+        <h3 id="tituloEntrenamientoEnCurso" tabindex="-1">💪 Entrenamiento en curso</h3>
         <p id="tiempoInicio"></p>
         <p id="resumenSesion" role="status"></p>
         <h3>Registrar mis series</h3>
@@ -251,6 +259,6 @@
 
  </main>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="app.js?v=19"></script>
+    <script src="app.js?v=20"></script>
 </body>
 </html>

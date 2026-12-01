@@ -309,7 +309,7 @@ formularioRutina.addEventListener("submit", function(evento) {
     abrirRutina(nuevaRutina.id);
 });
 
-function abrirRutina(id) {
+function abrirRutina(id, destino = detalleRutina) {
     rutinaSeleccionada = rutinas.find(function(rutina) {
         return rutina.id === id;
     });
@@ -323,7 +323,7 @@ function abrirRutina(id) {
 
     mostrarEjercicios();
     actualizarSesion();
-    detalleRutina.scrollIntoView({ behavior: "smooth" });
+    destino.scrollIntoView({ behavior: "smooth" });
 }
 
 document.getElementById("guardarEjercicio")
@@ -443,6 +443,9 @@ mostrarRutinas();
 // PASO 10: REGISTRO INDIVIDUAL DE SERIES
 
 const botonIniciar = document.getElementById("iniciarEntrenamiento");
+const botonContinuar = document.getElementById("continuarEntrenamiento");
+const estadoEntrenamientoEnCurso = document.getElementById("estadoEntrenamientoEnCurso");
+const tituloEntrenamientoEnCurso = document.getElementById("tituloEntrenamientoEnCurso");
 const botonFinalizar = document.getElementById("finalizarEntrenamiento");
 const botonRepetir = document.getElementById("repetirEntrenamiento");
 const resumenSesion = document.getElementById("resumenSesion");
@@ -480,10 +483,10 @@ function guardarSesionActual(sesion = entrenamientoActual) {
     );
 }
 
-function sesionDeRutinaSeleccionada() {
-    return Boolean(entrenamientoActual && rutinaSeleccionada && (
-        entrenamientoActual.rutinaId === rutinaSeleccionada.id ||
-        (!entrenamientoActual.rutinaId && entrenamientoActual.rutina === rutinaSeleccionada.nombre)
+function sesionDeRutinaSeleccionada(rutina = rutinaSeleccionada) {
+    return Boolean(entrenamientoActual && rutina && (
+        entrenamientoActual.rutinaId === rutina.id ||
+        (!entrenamientoActual.rutinaId && entrenamientoActual.rutina === rutina.nombre)
     ));
 }
 
@@ -616,6 +619,12 @@ function iniciarSesion(ejercicios) {
 botonIniciar.addEventListener("click", () => {
     if (rutinaSeleccionada) iniciarSesion(rutinaSeleccionada.ejercicios);
 });
+botonContinuar.addEventListener("click", () => {
+    const rutina = rutinas.find(rutina => sesionDeRutinaSeleccionada(rutina));
+    if (!rutina) return;
+    abrirRutina(rutina.id, sesionActiva);
+    tituloEntrenamientoEnCurso.focus({ preventScroll: true });
+});
 botonRepetir.addEventListener("click", () => {
     const anterior = ultimaSesionRutina();
     if (anterior) iniciarSesion(anterior.ejercicios);
@@ -624,6 +633,15 @@ botonRepetir.addEventListener("click", () => {
 function actualizarSesion() {
     const activa = entrenamientoActual !== null;
     const mostrandoSesion = sesionDeRutinaSeleccionada();
+    const rutinaDisponible = activa && rutinas.some(rutina => sesionDeRutinaSeleccionada(rutina));
+    botonContinuar.hidden = !rutinaDisponible;
+    if (rutinaDisponible) {
+        estadoEntrenamientoEnCurso.textContent = entrenamientoActual.rutina;
+    } else if (activa) {
+        estadoEntrenamientoEnCurso.textContent = "Hay un entrenamiento guardado, pero su rutina no está disponible.";
+    } else {
+        estadoEntrenamientoEnCurso.textContent = "No hay un entrenamiento en curso en este navegador.";
+    }
     sesionActiva.hidden = !mostrandoSesion;
     document.getElementById("seccionEjerciciosPlan").hidden = mostrandoSesion;
     botonIniciar.hidden = mostrandoSesion;
